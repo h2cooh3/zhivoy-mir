@@ -712,7 +712,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=560;
+const APP_VER=561;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -2841,7 +2841,8 @@ const ADDONS={"Южное побережье":[
   {file:"presets/addons/south-attract.json",patchId:"south-attract",names:[],title:"Скрытый отклик",desc:"Что греет героинь внутри и их настоящее «нет»: Фрейя, Лиз, Бесс."},
   {file:"presets/addons/south-holes-3.json",patchId:"south-holes-3",names:[],title:"Дыры сюжета: Гарет, Хёг, барон, Эзра, Тобиас",desc:"Лестница барона по неделям, копия письма и печать, Фрейя выбирает сама, новые финалы Тобиаса."},
   {file:"presets/addons/south-ansel-visit.json",patchId:"south-ansel-visit",names:[],title:"Приезд епископа: проверка Книги",desc:"Отец Ансельм три дня в Солтхэме: читает Книгу найденных и спрашивает с Агнессы за пустую строку."},
-  {file:"presets/addons/south-weeks.json",patchId:"south-weeks",names:[],title:"Недельная сетка сроков",desc:"Все сроки по неделям канона: 11 недель = 77 дней. Первая неделя как была (Годрик 5-й день, Книга 7-й, Тобиас 8-й); стулья и барон — неделя 2, оброк — недели 2–3, Ансельм — 5–6, Гарет и «Дольше века» — 7–8, Торвальд и Лив — 7–10, развязка — 10–11."}
+  {file:"presets/addons/south-weeks.json",patchId:"south-weeks",names:[],title:"Недельная сетка сроков",desc:"Все сроки по неделям канона: 11 недель = 77 дней. Первая неделя как была (Годрик 5-й день, Книга 7-й, Тобиас 8-й); стулья и барон — неделя 2, оброк — недели 2–3, Ансельм — 5–6, Гарет и «Дольше века» — 7–8, Торвальд и Лив — 7–10, развязка — 10–11."},
+  {file:"presets/addons/south-arn.json",patchId:"south-arn",names:["Арн"],title:"Арн — друг детства Фрейи",desc:"Раб-счетовод у первого хозяина: звал её домашним именем, копил на выкуп себе и ей, казнён на дворе. Корень её страха «кто ко мне добр, тот погибает» и её скрытой грамотности."}
 ]};
 // какие дополнения ещё не стоят в мире: не хватает персонажей, сюжета или заплатки сюжета (по порядку применения)
 function missingAddons(w){return (ADDONS[tplOf(w)]||[]).filter(x=>{const lack=(x.names||[]).some(n=>!charsOf(w.id).some(c=>c.name===n));
