@@ -330,6 +330,7 @@ details.sp summary{cursor:pointer;color:var(--muted);font-size:13px}
     <p class="note"><b>Достаточно вставить ключ и нажать «Сохранить ключ»</b> — провайдер и модель подберутся сами, и «Южное побережье» загрузится автоматически. Остальное трогать не нужно.</p>
     <label>Провайдер
       <select id="provider">
+        <option value="deepseek">DeepSeek</option>
         <option value="anthropic">Anthropic (Claude)</option>
         <option value="openai">OpenAI-совместимый (OpenAI, OpenRouter и др.)</option>
       </select>
@@ -457,11 +458,11 @@ details.sp summary{cursor:pointer;color:var(--muted);font-size:13px}
 const $=id=>document.getElementById(id);
 const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=t=>String(t==null?"":t);
-const DEF_MODEL={anthropic:"claude-sonnet-5-5",openai:""};
-const DEF_CHEAP={anthropic:"claude-haiku-5-5",openai:""};
+const DEF_MODEL={anthropic:"claude-sonnet-5-5",openai:"",deepseek:"deepseek-flash"};
+const DEF_CHEAP={anthropic:"claude-haiku-5-5",openai:"",deepseek:""};
 
 // ============ ДАННЫЕ ============
-const S={api:{provider:"anthropic",base:"",key:"",model:DEF_MODEL.anthropic,cheap:DEF_CHEAP.anthropic,temp:0.85,maxtok:1200,budget:40000,every:12,drama:3,len:"short",layout:"split",frank:"adult",hero:"strict",eco:false,pIn:"2",pCache:"0.1",pOut:"10"},usage:{calls:0,inp:0,cacheR:0,cacheW:0,out:0,by:{}},
+const S={api:{provider:"deepseek",base:"",key:"",model:DEF_MODEL.deepseek,cheap:DEF_CHEAP.deepseek,temp:0.85,maxtok:1200,budget:40000,every:12,drama:3,len:"short",layout:"split",frank:"adult",hero:"strict",eco:false,pIn:"2",pCache:"0.1",pOut:"10"},usage:{calls:0,inp:0,cacheR:0,cacheW:0,out:0,by:{}},
   persona:{name:""},theme:"dark",lastWorld:"",lastChat:null,ai:[],sync:{token:"",gistId:"",on:false,stamp:0,pulled:0},stamp:0,gone:{},sent:[],worlds:[],chars:[],scenes:[]};
 const blankWorld=()=>({id:uid(),name:"",desc:"",rules:"",places:"",date:"",hero:{name:"",desc:""},helper:[],helperArchive:[],helperMem:"",style:"кинематографичная проза от третьего лица, настоящее время",events:[],chapters:[],updated:Date.now()});
 const blankChar=()=>wireChar({id:uid(),worldId:"",name:"",avatar:"",photos:[],short:"",pub:"",seen:"",tags:[],core:"",examples:"",voice:"",greeting:"",
@@ -715,7 +716,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=576;
+const APP_VER=577;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -4551,7 +4552,7 @@ function renderScene(){
 // ============ НАСТРОЙКИ ============
 function applyTheme(){document.documentElement.dataset.theme=S.theme||"dark";try{const bg=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()||"#111316";const m=$("themeColor");if(m)m.setAttribute("content",bg);document.documentElement.style.background=bg;}catch(e){}}
 function fillSettings(){try{drawSpend();}catch(e){}const A=S.api;try{$("syncBlock").hidden=!(A.personal||(S.sync&&S.sync.on));}catch(e){}$("ghTok").value=S.sync.token||"";syncStatus();$("theme").value=S.theme||"dark";setTimeout(()=>keyStatus(),0);$("eco").checked=!!A.eco;$("spell").checked=A.spell!==false;$("mind").checked=A.mind!==false;$("rewrite").checked=!!A.rewrite;$("think").checked=!!A.think;$("pIn").value=A.pIn;$("pCache").value=A.pCache;$("pOut").value=A.pOut;drawUsage();$("provider").value=A.provider;$("base").value=A.base;$("key").value=A.key;$("model").value=A.model;$("cheap").value=A.cheap;$("temp").value=A.temp;$("maxtok").value=A.maxtok;$("budget").value=A.budget;$("every").value=A.every;$("replyLen").value=A.len||"short";$("layout").value=A.layout||"split";$("frank").value=A.frank||"adult";$("yUrl").value=A.yUrl||"";$("ySecret").value=A.ySecret||"";$("yNarr").value=A.yNarr||"filipp";$("heroMode").value=A.hero||"strict";$("drama").value=A.drama==null?2:A.drama;$("pname").value=S.persona.name;
-  $("baseWrap").style.display=A.provider==="openai"?"":"none";$("model").placeholder=A.provider==="anthropic"?"claude-sonnet-5-5":"например gpt-4o-mini или модель OpenRouter";$("cheap").placeholder=A.provider==="anthropic"?"claude-haiku-5-5":"например gpt-4o-mini";}
+  $("baseWrap").style.display=A.provider==="openai"?"":"none";$("model").placeholder=A.provider==="anthropic"?"claude-sonnet-5-5":A.provider==="deepseek"?"deepseek-flash":"например gpt-4o-mini или модель OpenRouter";$("cheap").placeholder=A.provider==="anthropic"?"claude-haiku-5-5":A.provider==="deepseek"?"deepseek-flash (или пусто)":"например gpt-4o-mini";}
 $("reloadBtn").onclick=async()=>{if(busy&&!confirm("Сейчас идёт ответ модели. Всё равно обновить?"))return;const b=$("reloadBtn");b.disabled=true;b.textContent="…";
   try{clearTimeout(saveT);if(useIdb)await idb.put("kv",plainS(),"state");else localStorage.setItem("zhivoymir:v1",JSON.stringify(S,sbSafe));}catch(e){}
   try{if(navigator.serviceWorker){const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(r=>r.update().catch(()=>{})));}if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)));}}catch(e){}
@@ -4582,7 +4583,7 @@ function guessProvider(k){const A=S.api;k=String(k||"");
   if(/^sk-ant-/.test(k)){A.provider="anthropic";A.base="";if(!/claude/i.test(A.model||""))A.model=DEF_MODEL.anthropic;if(A.cheap&&!/claude/i.test(A.cheap))A.cheap=DEF_CHEAP.anthropic;}
   else if(/^sk-or-/.test(k)){A.provider="openai";A.base="https://openrouter.ai/api/v1";}
   else if(/^sk-(proj|svcacct)-/.test(k)){A.provider="openai";A.base="";}
-  else if(/^sk-[0-9a-f]{32}$/i.test(k)){A.provider="openai";A.base="";if(!/deepseek/i.test(A.model||""))A.model="deepseek-flash";if(A.cheap&&!/deepseek/i.test(A.cheap))A.cheap="";}
+  else if(/^sk-[0-9a-f]{32}$/i.test(k)){A.provider="deepseek";A.base="";if(!/deepseek/i.test(A.model||""))A.model="deepseek-flash";if(A.cheap&&!/deepseek/i.test(A.cheap))A.cheap="";}
   try{$("provider").value=A.provider;$("base").value=A.base||"";$("model").value=A.model||"";$("cheap").value=A.cheap||"";}catch(e){}}
 // Первый запуск: ключ работает, а миров нет — сразу грузим «Южное побережье».
 function autoFirstWorld(){if(S.worlds.length)return;try{$("dlg").close();}catch(e){}stack.length=0;go({v:"home"},true);
