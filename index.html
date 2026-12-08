@@ -299,6 +299,9 @@ details.sp summary{cursor:pointer;color:var(--muted);font-size:13px}
 
 /* iPhone: шрифт полей ≥16px, иначе Safari сам увеличивает экран при вводе */
 @media (pointer:coarse){input,textarea,select{font-size:16px!important}}
+body.testmode #setNav [data-sec=api],body.testmode #setNav [data-sec=use],body.testmode #setNav [data-sec=spend],body.testmode #setNav [data-sec=save]{display:none}
+body.testmode #dlg .sset[data-sec=api],body.testmode #dlg .sset[data-sec=use],body.testmode #dlg .sset[data-sec=spend],body.testmode #dlg .sset[data-sec=save]{display:none!important}
+.testnote{display:none}body.testmode .testnote{display:block}
 </style>
 </head>
 <body>
@@ -316,6 +319,7 @@ details.sp summary{cursor:pointer;color:var(--muted);font-size:13px}
   <div class="in">
     <div class="row between"><h2>Настройки</h2><button class="btn ghost" id="dlgClose">✕</button></div>
 
+    <p class="note testnote">Тестовая версия: ключ не нужен, игра работает сама.</p>
     <div class="setnav" id="setNav">
       <button type="button" class="on" data-sec="api">Ключ и модель</button>
       <button type="button" data-sec="game">Игра</button>
@@ -716,7 +720,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=586;
+const APP_VER=587;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -1817,6 +1821,14 @@ function sceneModes(w,hist){try{const sc=S.scenes.find(z=>z.worldId===w.id&&z.hi
 function storyAfter(w,hist,free,skip){try{forkTake(w,hist,free);}catch(e){}{const ms=mainStoryOf(w);const lh=hist[hist.length-1];if(ms&&ms.history===hist&&ms.skipNote&&lh&&lh.role==="assistant")delete ms.skipNote;}{const l=hist[hist.length-1];if(l&&l.role==="assistant")markShown(w,l.content);}if(free)return;const isMain=(()=>{const ms=mainStoryOf(w);return !!ms&&ms.history===hist;})();if(isMain){try{if(cutsceneCheck(w))staleView=true;}catch(e){}try{skipOffer(w);}catch(e){}}const st=storyOf(w);if(!st||st.done||st.pending||storyBusy||!S.api.key)return;st.partMoves=(st.partMoves||0)+1;st.ticks=(st.ticks||0)+1;if(st.ticks%2)return;
   const recent=hist.slice(-6).map(m=>(m.role==="user"?heroName(w)+": ":"")+String(m.content).slice(0,1500)).join("\n\n");
   storyBusy=true;storyTick(w,recent,earsPresent(w,hist),skip,sceneModes(w,hist)).then(r=>{const nst=storyOf(w);if(nst&&nst.pending)toast("История подошла к финалу. Смотри внизу разговора.");else if(r&&r._q)toast("📜 "+r._q);else if(r&&r._p)toast(r._p);else if(r&&r._m)toast(r._m);else if(r&&parseInt(r.days)>0)toast(storyLabel(w));if(isMain){try{if(cutsceneCheck(w))toast("🎬 Сцена");}catch(e){}}staleView=true;}).catch(e=>{}).finally(()=>{storyBusy=false;});}
+// v587: тестовая версия (ссылка ?test, посредник автора). Настройки ключа скрыты, история останавливается после первого утра.
+function isTestMode(){try{return !!(S.api&&S.api.proxy===true);}catch(e){return false;}}
+function testOver(w,x){if(!isTestMode()||!x||!x.main)return false;const st=storyOf(w);if(!st)return false;
+  if(st.part==="утро"&&st.testMorningDay==null){st.testMorningDay=st.day;try{save();}catch(e){}}
+  if(st.testMorningDay!=null)return st.day>st.testMorningDay||st.part!=="утро";
+  return st.day>=2&&st.part!=="утро"&&st.part!=="ночь";}
+function testBanner(w,x){if(!testOver(w,x))return null;const b=el("div","block");b.style.borderLeft="3px solid var(--accent)";b.style.margin="8px 12px";
+  b.append(el("h3",null,"Конец первой главы"),el("p",null,"Это тестовая версия: история пока заканчивается здесь, на утре после шторма. Спасибо, что сыграл! Продолжение будет в следующих версиях."));return b;}
 // баннер «История подошла к финалу»
 function storyBanner(w,after){const st=storyOf(w);if(!st||!st.pending||st.done)return null;const e=(st.endings||[]).find(x=>x.key===st.pending.key);if(!e)return null;
   const b=el("div","block");b.style.borderLeft="3px solid var(--accent)";b.style.margin="8px 12px";
@@ -4486,7 +4498,7 @@ function renderScene(){
   const aside=el("aside");wrap.append(main,aside);$("view").append(wrap);
   function drawLog(live){stopLive(log);const atB=live===""||nearBottom(log),st=anchorOf(log),firstDraw=!log._drawn;log._drawn=1;log.innerHTML="";if(x.prologue||proEdit){const pe=el("div","prologue");const ph=el("div","plabel");ph.append(document.createTextNode("Пролог"));if(!proEdit&&!busy){const eb=el("button","pedit","✎ Править");eb.onclick=()=>{proEdit=true;drawLog();};ph.append(eb);}pe.append(ph);
     if(proEdit){const t=el("textarea");t.value=x.prologue||"";t.rows=14;t.style.width="100%";t.placeholder="Текст пролога. Абзацы — через пустую строку. Действия — в *звёздочках*, речь — в «ёлочках».";const r=el("div","row");r.style.marginTop="8px";const no=el("button","btn sm","Отмена");no.onclick=()=>{proEdit=false;drawLog();};const ok=el("button","btn primary sm","Сохранить");ok.onclick=()=>{x.prologue=t.value.trim();x.proEdited=true;x.updated=Date.now();proEdit=false;save();drawLog();};const dl=el("button","btn sm warn","Убрать пролог");dl.onclick=()=>{if(!confirm("Убрать пролог совсем?"))return;x.prologue="";x.proEdited=true;proEdit=false;save();drawLog();};r.append(no,ok,dl);pe.append(t,r,el("div","note","Это текст только для игрока: ИИ его не видит. Что ИИ знает о начале — в «Изменить» → завязка сцены."));setTimeout(()=>t.focus(),0);}
-    else{const pb=el("div","b");fmt(pb,x.prologue);pe.append(pb);}log.append(pe);}x.history.forEach((m,i)=>{if(i===x.sumIdx&&x.sumIdx>0)log.append(el("div","divider","выше — в кратком содержании"));log.append(msgEl(m,i));});if(live===undefined){const pb=playBtn(x.history[x.history.length-1],busy,contScene);if(pb)log.append(pb);else{const nr=el("div","nextrow");const lm=x.history[x.history.length-1];const wb=watch.on?null:watchBtn(lm,busy,nextTurn);if(wb)nr.append(wb);const ab=autoBtn(lm,busy,watch,toggleWatch);if(ab)nr.append(ab);if(nr.children.length)log.append(nr);}}if(live!==undefined){const lv=msgEl({role:"assistant",content:live||"…"},-1);lv.dataset.live=1;log.append(lv);}{const sb=storyBanner(w,()=>{drawLog();});if(sb)log.append(sb);if(dchip)dchip.textContent=storyLabel(w);try{gSet();}catch(e){}}if(live===undefined&&!busy&&x.main){const st=storyOf(w);const L=st?cutWaiting(st).filter(o=>o.v.later&&!o.v.no):[];const lc=x.history[x.history.length-1];if(L.length&&!(lc&&lc.cut&&(lc.cut.choices||[]).length&&lc.cut.chosen==null)){const nr=el("div","nextrow callrow");L.forEach(o=>{const b=el("button","btn","🎬 "+(o.c.call.bar||o.c.call.go||"Пойти")+" · до "+o.v.until+"-го дня");b.onclick=()=>{if(busy)return;x.history.push({role:"user",content:o.c.call.goAct||("*"+(o.c.call.go||"Пойти")+"*")});cutPlay(w,o.c);save();drawLog();};nr.append(b);});log.append(nr);}}if(lastErr)log.append(el("div","err",lastErr));
+    else{const pb=el("div","b");fmt(pb,x.prologue);pe.append(pb);}log.append(pe);}x.history.forEach((m,i)=>{if(i===x.sumIdx&&x.sumIdx>0)log.append(el("div","divider","выше — в кратком содержании"));log.append(msgEl(m,i));});if(live===undefined){const pb=playBtn(x.history[x.history.length-1],busy,contScene);if(pb)log.append(pb);else{const nr=el("div","nextrow");const lm=x.history[x.history.length-1];const wb=watch.on?null:watchBtn(lm,busy,nextTurn);if(wb)nr.append(wb);const ab=autoBtn(lm,busy,watch,toggleWatch);if(ab)nr.append(ab);if(nr.children.length)log.append(nr);}}if(live!==undefined){const lv=msgEl({role:"assistant",content:live||"…"},-1);lv.dataset.live=1;log.append(lv);}{const sb=storyBanner(w,()=>{drawLog();});if(sb)log.append(sb);}{const tb=testBanner(w,x);if(tb)log.append(tb);if(dchip)dchip.textContent=storyLabel(w);try{gSet();}catch(e){}}if(live===undefined&&!busy&&x.main){const st=storyOf(w);const L=st?cutWaiting(st).filter(o=>o.v.later&&!o.v.no):[];const lc=x.history[x.history.length-1];if(L.length&&!(lc&&lc.cut&&(lc.cut.choices||[]).length&&lc.cut.chosen==null)){const nr=el("div","nextrow callrow");L.forEach(o=>{const b=el("button","btn","🎬 "+(o.c.call.bar||o.c.call.go||"Пойти")+" · до "+o.v.until+"-го дня");b.onclick=()=>{if(busy)return;x.history.push({role:"user",content:o.c.call.goAct||("*"+(o.c.call.go||"Пойти")+"*")});cutPlay(w,o.c);save();drawLog();};nr.append(b);});log.append(nr);}}if(lastErr)log.append(el("div","err",lastErr));
     // v474: ответа нет (связь оборвалась, ошибка) — ход игрока на месте, и видно, чем его повторить
     if(live===undefined&&!busy&&x.history.length&&x.history[x.history.length-1].role==="user"){const rb=el("button","btn primary sm","▸ Получить ответ рассказчика");rb.style.margin="6px auto";rb.style.display="block";rb.onclick=()=>{lastErr="";run();};log.append(rb);}
     const sp=firstDraw&&live===undefined?loadPos(log):null;if(sp&&sp!=="b"&&!isNaN(+sp)){stickScroll(log,false,+sp);log._follow=false;}else if(sp==="b"){stickScroll(log,true,st);}else if(firstDraw&&live===undefined&&!x.history.length&&x.prologue){log.scrollTop=0;log._follow=false;}else stickScroll(log,atB,st);send.disabled=busy;stop.hidden=!busy;}
@@ -4541,7 +4553,7 @@ function renderScene(){
     x.charIds.map(C).filter(c=>c&&!c.dead&&!c.away).filter(Boolean).forEach(c=>{const kv=el("div","kv");kv.append(el("b",null,c.name));kv.append(el("div","block",[c.state.mood,c.state.now,c.state.goals.length?"Цели: "+c.state.goals.join("; "):""].filter(Boolean).join("\n")||"—"));aside.append(kv);});
     aside.append(el("h3",null,"Краткое содержание"));const su=el("textarea");su.value=x.summary;su.rows=5;su.style.background="var(--sum)";su.oninput=()=>{x.summary=su.value;save();};aside.append(su);
     if(x.main){const sd=el("button","btn sm","⇣ Скачать чат (только историю)");sd.onclick=()=>downloadStory(w);const sl=el("button","btn sm","⇡ Загрузить чат в историю");sl.onclick=()=>pickFile(f=>importFile(f,w.id));aside.append(sd,sl);}const nc=el("button","btn sm warn","Начать сцену заново");nc.onclick=()=>{if(!confirm("Стереть переписку сцены?"))return;x.history=[];x.summary="";x.sumIdx=0;x.dirIdx=0;save();render();};aside.append(nc);}
-  async function run(){REACT_SCENE=reactMode(x);CLOSE_SCENE=closeMode(x);{const pl=x.history[x.history.length-1];if(pl&&pl.role==="assistant"&&pl.partial){x.history.pop();if(x.sumIdx>x.history.length)x.sumIdx=x.history.length;if(x.dirIdx>x.history.length)x.dirIdx=x.history.length;}}wsTake(w,x);busy=true;lastErr="";ctl=new AbortController();let live="";drawLog("");
+  async function run(){if(testOver(w,x)){toast("Конец первой главы — в тестовой версии история пока останавливается здесь.");drawLog();return;}REACT_SCENE=reactMode(x);CLOSE_SCENE=closeMode(x);{const pl=x.history[x.history.length-1];if(pl&&pl.role==="assistant"&&pl.partial){x.history.pop();if(x.sumIdx>x.history.length)x.sumIdx=x.history.length;if(x.dirIdx>x.history.length)x.dirIdx=x.history.length;}}wsTake(w,x);busy=true;lastErr="";ctl=new AbortController();let live="";drawLog("");
     if(x.main){const lu=[...x.history].reverse().find(m=>m.role==="user");const ad=autoCast(x,lu&&lu.content,false);if(ad.length)toast("Рядом: "+ad.join(", "));}
     try{const liveLen=x.history.slice(x.sumIdx).reduce((n,m)=>n+m.content.length,0);if(liveLen>K().budget&&x.history.length-x.sumIdx>K().keep){await compressHistory(x,"Рассказчик",w);}
       if(dramaDue(x,x.history)){toast("Драматург думает…");try{const d=await dramaForScene(x);toast(dramaStr(d));who.firstChild.textContent=x.charIds.map(id=>(C(id)||{}).name).filter(Boolean).join(", ");}catch(e){if(e.name==="AbortError")throw e;toast("Драматург промолчал: "+friendly(e),true);}}
@@ -4553,7 +4565,7 @@ function renderScene(){
     if(x.history.length-x.dirIdx>=dirEvery(null,x)&&!busy){busy=true;ctl=new AbortController();toast("Режиссёр разбирает сцену…");try{await directScene(x);toast("Персонажи обновлены.");drawAside();}catch(e){toast("Режиссёр не справился: "+friendly(e),true);}busy=false;ctl=null;drawLog();}
     storyAfter(w,x.history,isFree(x));
     if(watch.on){if(lastErr)watch.on=false;else watchKick(watch,()=>log.isConnected,()=>!!ta.value.trim(),nextTurn);drawWatch();drawLog();}REACT_SCENE=null;CLOSE_SCENE=null;}
-  function sendMsg(){if(busy)return;{const lc=x.history[x.history.length-1];if(lc&&lc.cut&&(lc.cut.choices||[]).length&&lc.cut.chosen==null){toast("Сначала выбери, что делает "+heroName(w)+" — кнопки под сценой.");return;}}const t=ta.value.trim();x.updated=Date.now();if(t){rememberSent(t);const tt=editMode?"[Правка автора: "+t+"]":x.noHero&&!isWatch(t)&&!isPass(t)?"[Подсказка автора: "+t+"]":t;if(editMode)setEdit(false);const l=x.history[x.history.length-1];
+  function sendMsg(){if(busy)return;if(testOver(w,x)){toast("Конец первой главы — в тестовой версии история пока останавливается здесь.");drawLog();return;}{const lc=x.history[x.history.length-1];if(lc&&lc.cut&&(lc.cut.choices||[]).length&&lc.cut.chosen==null){toast("Сначала выбери, что делает "+heroName(w)+" — кнопки под сценой.");return;}}const t=ta.value.trim();x.updated=Date.now();if(t){rememberSent(t);const tt=editMode?"[Правка автора: "+t+"]":x.noHero&&!isWatch(t)&&!isPass(t)?"[Подсказка автора: "+t+"]":t;if(editMode)setEdit(false);const l=x.history[x.history.length-1];
     // v474: как в личном чате — одинаковый текст пропускаем только при двойном нажатии
     if(l&&l.role==="user"){if(!sameTail(l.content,tt)||Date.now()-(l.at||0)>4000)l.content+="\n\n"+tt;l.at=Date.now();}else x.history.push({role:"user",content:tt,at:Date.now()});}
     ta.value="";x.draft="";if(t)clearIme(ta,t,grow);grow();save();run();}
@@ -4658,7 +4670,7 @@ applyTheme();
 // v586: тестовая ссылка ?test — игра идёт через посредника автора (Supabase), ключ у тестера не нужен и в приложение не попадает.
 const TEST_PROXY="https://pkergfniqhcmncmnxrzf.supabase.co/functions/v1/quick-worker";
 function applyTestProxy(){try{if(!/[?&]test\b/.test(location.search))return false;const A=S.api=S.api||{};if(A.key&&!A.proxy)return false;A.provider="deepseek";A.base=TEST_PROXY;A.key="test";A.model="deepseek-flash";A.cheap="";A.proxy=true;return true;}catch(e){return false;}}
-(async()=>{await load();if(applyTestProxy())save();try{if(useIdb&&!S.snapsCleaned){const all=await idb.all("snaps");for(const sn of all)await idb.del("snaps",sn.id);S.snapsCleaned=Date.now();save();}}catch(e){}let _m=false;try{scrubSpoilers();_m=fixGeo();if(fixDesc())_m=true;if(fixBess())_m=true;if(fixLooks())_m=true;if(sortChars())_m=true;}catch(e){}if(fixOpening()||_m)save();applyTheme();pushHist();if(!S.worlds.length&&!S.sync.on&&!S.defaultLoaded){try{const r=await fetch("presets/south-clean.json",{cache:"no-store"});if(r.ok){S.defaultLoaded=true;await importFile(await r.blob());
+(async()=>{await load();if(applyTestProxy())save();try{document.body.classList.toggle("testmode",isTestMode());}catch(e){}try{if(useIdb&&!S.snapsCleaned){const all=await idb.all("snaps");for(const sn of all)await idb.del("snaps",sn.id);S.snapsCleaned=Date.now();save();}}catch(e){}let _m=false;try{scrubSpoilers();_m=fixGeo();if(fixDesc())_m=true;if(fixBess())_m=true;if(fixLooks())_m=true;if(sortChars())_m=true;}catch(e){}if(fixOpening()||_m)save();applyTheme();pushHist();if(!S.worlds.length&&!S.sync.on&&!S.defaultLoaded){try{const r=await fetch("presets/south-clean.json",{cache:"no-store"});if(r.ok){S.defaultLoaded=true;await importFile(await r.blob());
     // v383: мир по умолчанию сразу со всеми дополнениями — автор не должен добавлять их руками
     try{const nw=S.worlds[S.worlds.length-1];if(nw&&missingAddons(nw).length){toast("Достраиваю мир…");await applyAllAddons(nw,null);}}catch(e){}}}catch(e){}}render();if(S.sync.on){try{if(await syncPull(false))render();}catch(e){}if(S.sync.dirty)schedulePush();}try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}if(!S.api.key){fillSettings();drawSnaps();storeInfo();$("dlg").showModal();}try{await autoBuildCheck();}catch(e){}})();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}
@@ -4668,7 +4680,7 @@ function go(k){nv.querySelectorAll('button').forEach(function(b){b.classList.tog
 document.querySelectorAll('#dlg .sset').forEach(function(x){x.classList.toggle('on',x.dataset.sec===k)});
 var inn=document.querySelector('#dlg .in');if(inn)inn.scrollTop=0;try{sessionStorage.setItem('setSec',k)}catch(e){}if(k==='spend'&&typeof drawSpend==='function')drawSpend();}
 nv.addEventListener('click',function(e){var b=e.target.closest('button');if(b)go(b.dataset.sec)});
-var sb=document.getElementById('setBtn');if(sb)sb.addEventListener('click',function(){var k='api';try{k=sessionStorage.getItem('setSec')||'api'}catch(e){}go(k)});})();
+var sb=document.getElementById('setBtn');if(sb)sb.addEventListener('click',function(){var k='api';try{k=sessionStorage.getItem('setSec')||'api'}catch(e){}if(document.body.classList.contains('testmode')&&['api','use','spend','save'].indexOf(k)>=0)k='game';go(k)});})();
 </script>
 </body>
 </html>
