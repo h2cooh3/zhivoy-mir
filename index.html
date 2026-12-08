@@ -716,7 +716,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=583;
+const APP_VER=584;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -2691,9 +2691,11 @@ function fixAll(){fixRelModel();fixDefaultStages();setTimeout(defaultPortraits,3
 // Параллельный мир: копия мира, где все персонажи и хроника — с самого начала. Исходный мир не трогаем.
 // Инструменты тестера (выставить ступень, подменить состояние, посмотреть промпт) — не для игрока:
 // включаются тем же скрытым жестом, что и личные миры (пять нажатий по строке версии внизу главной).
-// v474: приложение в тестовом режиме — инструменты тестера (ступень, состояние, «Что видит ИИ») видны всем.
+// v584: режим автора снова за жестом — у тестеров карточки скрыты (см. knownChar).
 // Когда автор скажет «убрать» — вернуть сюда: ()=>!!(S.api&&S.api.personal) (включается пятью нажатиями по строке версии).
-const devMode=()=>true;
+const devMode=()=>!!(S.api&&S.api.personal);
+// v584: игрок видит только тех, с кем герой уже знаком; автор (режим автора) — всех.
+function knownChar(w,c){if(devMode()||!w||!c)return true;if(c.id===w.heroId)return true;const k=(w.know||{})[c.id];if(k&&(k.n||0)>0)return true;return (c.chats||[]).some(x=>(x.history||[]).length>0);}
 const CLEAN_PRESETS={"Южное побережье":"presets/south-clean.json"};
 const ADDONS={"Южное побережье":[
   {file:"presets/addons/south-liz.json",names:["Лиз"],title:"Лиз — мать Пипа",desc:"Вдова-пастушка с соседнего двора. Через неё тайна Уилла может уйти в деревню: у неё уговор с Брамом."},
@@ -3106,7 +3108,7 @@ try{history.replaceState({d:0},"");}catch(e){}
 $("backBtn").onclick=back;
 $("editWorldBtn").onclick=()=>{if(route.v==="world")go({v:"worldEdit",id:route.id});};
 function render(){
-  const v=$("view");v.innerHTML="";$("backBtn").hidden=["home","allChars","allChats"].includes(route.v);$("editWorldBtn").hidden=route.v!=="world";
+  const v=$("view");v.innerHTML="";$("backBtn").hidden=["home","allChars","allChats"].includes(route.v);$("editWorldBtn").hidden=route.v!=="world"||!devMode();
   FMT=null;({home:renderHome,profile:renderProfile,assist:renderAssist,allChars:renderAllChars,allChats:renderAllChats,world:renderWorld,worldEdit:renderWorldEdit,charEdit:renderCharEdit,chat:renderChat,book:renderBook,sceneEdit:renderSceneEdit,scene:renderScene})[route.v]();
   renderNav();
 }
@@ -3133,12 +3135,12 @@ function charCard(c,withWorld){
   if(c.away&&!c.dead){card.style.opacity=".75";bd.append(el("div","mt","🌫 фон"+(c.awayWhere?": "+c.awayWhere:"")));card.append(im,bd,del);}else if(c.dead){card.style.opacity=".6";card.style.filter="grayscale(.8)";bd.append(el("div","mt","✝ умер(ла)"+(c.deadWhen?": "+c.deadWhen:"")));card.append(im,bd,del);}else card.append(im,bd,wr,del);card.onclick=()=>go({v:"profile",id:c.id});return card;
 }
 function renderProfile(){
-  const c=C(route.id);if(!c){go({v:"home"},true);return;}const w=W(c.worldId);$("hTitle").textContent=c.name;
+  const c=C(route.id);if(!c){go({v:"home"},true);return;}const w=W(c.worldId);if(!knownChar(w,c)){go({v:"home"},true);return;}const AUTH=devMode();$("hTitle").textContent=c.name;
   const p=el("div","page");p.style.maxWidth="760px";
   // шапка
   const top=el("div","row");top.style.alignItems="flex-start";top.style.gap="16px";top.style.flexWrap="nowrap";
   const av=el("div","ava");av.style.width="112px";av.style.height="112px";av.style.fontSize="42px";av.style.cursor="pointer";avatarEl(av,c);
-  av.onclick=()=>{const ph=photosOf(c);if(ph.length)openGallery(ph,0);else go({v:"charEdit",id:c.id});};
+  av.onclick=()=>{const ph=photosOf(c);if(ph.length)openGallery(ph,0);else if(AUTH)go({v:"charEdit",id:c.id});};
   const info=el("div");info.style.display="flex";info.style.flexDirection="column";info.style.gap="4px";info.style.minWidth="0";
   const nm=el("div",null,c.name);nm.style.fontSize="22px";nm.style.fontWeight="700";info.append(nm);
   {const cr=crestsOf(w).find(x=>(x.who||[]).includes(c.name));if(cr){const im=document.createElement("img");im.src=crestSrc(cr);im.alt=cr.t;im.title=cr.t+" "+cr.m;im.style.cssText="width:40px;height:auto;margin:2px 0";info.append(im);}}
@@ -3156,10 +3158,10 @@ function renderProfile(){
   const ai=el("button","btn","Экспорт");ai.onclick=()=>exportChar(c);
   const co=el("button","btn","Соавтор");co.onclick=()=>go({v:"assist",world:c.worldId,char:c.id});
   const avb=el("button","btn","📷 Фото");avb.title="Сменить, добавить или подогнать фото и аватар";avb.onclick=()=>photoMenu(c);
-  const tst=el("button","btn","🧪 Проверить реакцию");tst.title="Отдельный разговор-проба: показатели можно выставить руками, основная игра не меняется";tst.onclick=()=>{if(c.id===(w&&w.heroId)){toast("Это твой герой");return;}newSandbox(c);};acts.append(go1,mvm,nc,tst,ed,avb,ai,co);p.append(acts);
+  const tst=el("button","btn","🧪 Проверить реакцию");tst.title="Отдельный разговор-проба: показатели можно выставить руками, основная игра не меняется";tst.onclick=()=>{if(c.id===(w&&w.heroId)){toast("Это твой герой");return;}newSandbox(c);};acts.append(go1,mvm,nc);if(AUTH)acts.append(tst,ed,avb,ai,co);p.append(acts);
   // состояние
   const st=c.state;const kv=el("div","kv");const blk=(t,v)=>{if(!v)return;kv.append(el("b",null,t));kv.append(el("div","block",v));};
-  blk("Сейчас",st.now);blk("Настроение",st.mood);blk("К тебе",(st.relUser||"")+(st.relUser?"\n":"")+"Доверие: "+trustWord(st.trust,st)+"\nСимпатия: "+likeWord(st.like)+"\nУважение: "+respectWord(st.respect)+(st.grudge>0?"\nОбида: "+grudgeWord(st.grudge)+(st.grudgeWhy?" ("+st.grudgeWhy+")":""):"")+(st.warm>0?"\nТепло: "+warmWord(st.warm)+(st.warmWhy?" ("+st.warmWhy+")":""):"")+((Array.isArray(c.stages)&&c.stages.length)?"\n"+(c.stagesAuto?"Ступень близости: ":"Ступень пути: ")+stgName(c,stageOf(c),st.loveKind)+" ("+(stageOf(c)+1)+" из "+c.stages.length+")":""));blk("История ваших отношений",st.arc);blk("Цели",(st.goals||[]).join("; "));
+  if(AUTH){blk("Сейчас",st.now);blk("Настроение",st.mood);}blk("К тебе",(st.relUser||"")+(st.relUser?"\n":"")+"Доверие: "+trustWord(st.trust,st)+"\nСимпатия: "+likeWord(st.like)+"\nУважение: "+respectWord(st.respect)+(st.grudge>0?"\nОбида: "+grudgeWord(st.grudge)+(st.grudgeWhy?" ("+st.grudgeWhy+")":""):"")+(st.warm>0?"\nТепло: "+warmWord(st.warm)+(st.warmWhy?" ("+st.warmWhy+")":""):"")+((Array.isArray(c.stages)&&c.stages.length)?"\n"+(c.stagesAuto?"Ступень близости: ":"Ступень пути: ")+stgName(c,stageOf(c),st.loveKind)+" ("+(stageOf(c)+1)+" из "+c.stages.length+")":""));blk("История ваших отношений",st.arc);blk("Цели",(st.goals||[]).join("; "));
   if(kv.childNodes.length){p.append(el("h2",null,"Состояние"));p.append(kv);}
   if(w&&w.heroId===c.id)p.append(el("div","banner","Это твой герой: ты играешь за "+c.name+". Сменить можно в мире — «Ты играешь за»."));if(w&&storyOf(w)&&isPlayable(c)){const pb=el("button","btn primary");pb.style.cssText="width:100%;margin:8px 0;padding:12px;font-size:16px";pb.textContent=w.heroId===c.id?"▶ «История "+genName(c.name)+"»":"🎭 Играть за "+c.name;pb.title="Начать историю, где ты — "+c.name;pb.onclick=()=>{if(w.heroId===c.id)openMainStory(w);else playAs(w,c);};p.append(pb);}
   // внешность — для генерации картинок
@@ -3169,7 +3171,7 @@ function renderProfile(){
     if(c.lookEn){const b2=el("button","btn sm primary","Копировать промпт (English)");b2.onclick=()=>copyT(c.lookEn);r.append(b2);}
     p.append(r);if(c.lookEn)p.append(el("div","note","Английский промпт обычно лучше понимают генераторы картинок (Midjourney, Gemini, FLUX)."));}
   // возможные концовки — под спойлером
-  if((c.endings||[]).length){const dd=el("details","sp");dd.append(el("summary",null,"Возможные судьбы ("+c.endings.length+") — спойлер"));
+  if(AUTH&&(c.endings||[]).length){const dd=el("details","sp");dd.append(el("summary",null,"Возможные судьбы ("+c.endings.length+") — спойлер"));
     c.endings.forEach(e=>{const it=el("div","block");it.style.marginTop="8px";it.append(el("b",null,e.title+(e.tone?" · "+e.tone:"")),el("div","note","Когда: "+(e.when||"—")),el("div",null,e.text||""));dd.append(it);});p.append(dd);}
   // разговоры
   p.append(el("h2",null,"Разговоры"));
@@ -3181,8 +3183,8 @@ function renderProfile(){
     row.append(t,mb);row.onclick=()=>{c.activeChat=x.id;save();go({v:"chat",id:c.id});};l.append(row);});
   p.append(l);
   // журнал
-  if(c.log.length){p.append(el("h2",null,"Как менялся"));const ll=el("div","loglist");c.log.slice(-8).reverse().forEach(lg=>{const d=el("div");d.append(el("small",null,(lg.t||"")+(lg.src?" · "+lg.src:"")+(lg.impact?" · сила "+lg.impact+"/10":"")+"\n"),document.createTextNode(lg.text));ll.append(d);});p.append(ll);}
-  const del=el("button","btn warn","Удалить персонажа");del.style.alignSelf="flex-start";del.style.marginTop="12px";del.onclick=()=>{if(!confirm("Удалить «"+c.name+"» со всеми разговорами?"))return;S.chars=S.chars.filter(x=>x.id!==c.id);S.scenes.forEach(x=>x.charIds=x.charIds.filter(id=>id!==c.id));save();back();};p.append(del);
+  if(AUTH&&c.log.length){p.append(el("h2",null,"Как менялся"));const ll=el("div","loglist");c.log.slice(-8).reverse().forEach(lg=>{const d=el("div");d.append(el("small",null,(lg.t||"")+(lg.src?" · "+lg.src:"")+(lg.impact?" · сила "+lg.impact+"/10":"")+"\n"),document.createTextNode(lg.text));ll.append(d);});p.append(ll);}
+  const del=el("button","btn warn","Удалить персонажа");del.style.alignSelf="flex-start";del.style.marginTop="12px";del.onclick=()=>{if(!confirm("Удалить «"+c.name+"» со всеми разговорами?"))return;S.chars=S.chars.filter(x=>x.id!==c.id);S.scenes.forEach(x=>x.charIds=x.charIds.filter(id=>id!==c.id));save();back();};if(AUTH)p.append(del);
   $("view").append(p);
 }
 function renderAllChars(){
@@ -3192,7 +3194,7 @@ function renderAllChars(){
   tools.append(q,nb);p.append(tools);
   const box=el("div");p.append(box);
   const draw=()=>{box.innerHTML="";const f=q.value.trim().toLowerCase();
-    S.worlds.forEach(w=>{const cs=charsOf(w.id).filter(c=>!f||(c.name+" "+c.short+" "+c.tags.join(" ")).toLowerCase().includes(f)).sort((a,b)=>(b.updated||0)-(a.updated||0));if(!cs.length)return;const csP=byPlot(w,cs);
+    S.worlds.forEach(w=>{const cs=charsOf(w.id).filter(c=>knownChar(w,c)).filter(c=>!f||(c.name+" "+c.short+" "+c.tags.join(" ")).toLowerCase().includes(f)).sort((a,b)=>(b.updated||0)-(a.updated||0));if(!cs.length)return;const csP=byPlot(w,cs);
       const hd=el("h2",null,wTitle(w));hd.style.cursor="pointer";hd.onclick=()=>go({v:"world",id:w.id,tab:"chars"});box.append(hd);const g=el("div","grid");csP.forEach(c=>g.append(charCard(c,false)));box.append(g);});
     if(!S.chars.length)box.append(el("p","note","Персонажей пока нет. Нажми «+ Персонаж» или создай пример мира на главной."));};
   q.addEventListener("input",draw);draw();$("view").append(p);
@@ -3685,7 +3687,7 @@ function renderWorld(){
   const w=W(route.id);if(!w){go({v:"home"},true);return;}S.lastWorld=w.id;
   if(w.askHeroName)heroNameAsk(w);
   $("hTitle").textContent=wTitle(w);const p=el("div","page");
-  const SECTIONS=[["chars","Персонажи",tabChars],["scenes","Сцены",tabScenes],["chron","Хроника",tabChron],["helper","Соавтор",tabHelperEntry],["story","Истории",tabStory],["about","О мире",tabAbout]];
+  const SECTIONS=[["chars","Персонажи",tabChars],["scenes","Сцены",tabScenes],["chron","Хроника",tabChron],["helper","Соавтор",tabHelperEntry],["story","Истории",tabStory],["about","О мире",tabAbout]].filter(s=>devMode()||s[0]!=="helper");
   const tabs=el("div","tabs");tabs.style.position="sticky";tabs.style.top="0";tabs.style.background="var(--bg)";tabs.style.zIndex="2";
   SECTIONS.forEach(([k,t])=>{const b=el("button",null,t);b.dataset.sec=k;b.onclick=()=>{route.tab=k;const s=p.querySelector("#sec-"+k);if(s)s.scrollIntoView({behavior:"smooth",block:"start"});};tabs.append(b);});p.append(tabs);
   SECTIONS.forEach(([k,t,fn])=>{const sec=el("section");sec.id="sec-"+k;sec.style.display="flex";sec.style.flexDirection="column";sec.style.gap="12px";sec.style.scrollMarginTop="48px";sec.style.paddingBottom="18px";sec.style.borderBottom="1px solid var(--line)";
@@ -3718,10 +3720,10 @@ function tabChars(w,body){
     bn.append(el("b",null,"В мире не хватает дополнений ("+miss.length+")"),el("div","note","Недостающие персонажи, сюжет, истории и деньги добавятся одним нажатием, по порядку. Твои разговоры и память не затрагиваются."),ab);body.append(bn);}}
   if(CLEAN_PRESETS[tplOf(w)]){const pb=el("div","block");pb.style.margin="0 0 10px";const ub=el("button","btn sm","⬆ Обновить мир из пресета");const st2=el("div","note");st2.style.marginTop="4px";ub.onclick=async()=>{if(ub.disabled)return;if(!confirm("Подтянуть в ЭТОТ мир свежие карточки, правила, места и определения сюжета из «"+tplOf(w)+"»?\n\nИгра не пострадает: разговоры, память, отношения, день, флаги и сработавшие события останутся как есть. Портреты не перетираются."))return;ub.disabled=true;try{await updateFromPreset(w,x=>{st2.textContent=x||"";});}finally{ub.disabled=false;}};pb.append(el("b",null,"Обновление мира"),el("div","note","Новые персонажи и правки канона живут в пресете и в уже созданный мир сами не попадают. Эта кнопка подтягивает их сюда: переписываются только определения (личность, голос, внешность, одежда, ступени, правила, места, акты и события), игра остаётся."),ub,st2);body.append(pb);}
   const g=el("div","grid");const add=el("button","card add");add.append(el("span",null,"+"),el("div",null,"Персонаж"));add.onclick=()=>{const c=blankChar();c.worldId=w.id;go({v:"charEdit",id:c.id,draft:c});};g.append(add);
-  byPlot(w,charsOf(w.id).filter(c=>!c.dead&&!c.away)).forEach(c=>g.append(charCard(c,false)));
+  byPlot(w,charsOf(w.id).filter(c=>!c.dead&&!c.away&&knownChar(w,c))).forEach(c=>g.append(charCard(c,false)));if(!devMode())body.append(el("p","note","Здесь появляются люди, с которыми "+heroName(w)+" уже знаком. Остальных узнаешь по ходу истории."));
   body.append(g);
-  {const ds=byPlot(w,deadOf(w.id));if(ds.length){body.append(el("h3",null,"✝ Умершие"),el("p","note","Их нет в живых: в сценах они не появляются, о них только вспоминают."));const g2=el("div","grid");ds.forEach(c=>g2.append(charCard(c,false)));body.append(g2);}}
-  {const as=byPlot(w,awayOf(w.id));if(as.length){body.append(el("h3",null,"🌫 Фон — их нет на побережье"),el("p","note","Их нет на побережье и никогда не будет: в сценах не появляются, о них только вспоминают и рассказывают те, кто их знал."));const g3=el("div","grid");as.forEach(c=>g3.append(charCard(c,false)));body.append(g3);}}
+  {const ds=byPlot(w,deadOf(w.id).filter(c=>knownChar(w,c)));if(ds.length){body.append(el("h3",null,"✝ Умершие"),el("p","note","Их нет в живых: в сценах они не появляются, о них только вспоминают."));const g2=el("div","grid");ds.forEach(c=>g2.append(charCard(c,false)));body.append(g2);}}
+  {const as=byPlot(w,awayOf(w.id).filter(c=>knownChar(w,c)));if(as.length){body.append(el("h3",null,"🌫 Фон — их нет на побережье"),el("p","note","Их нет на побережье и никогда не будет: в сценах не появляются, о них только вспоминают и рассказывают те, кто их знал."));const g3=el("div","grid");as.forEach(c=>g3.append(charCard(c,false)));body.append(g3);}}
   // дополнения к готовому миру: лежат в самом приложении, добавляются одной кнопкой (без файлов)
   {const list=missingAddons(w);
     if(list.length){body.append(el("h3",null,"Дополнения к миру"));list.forEach(x=>{const it=el("div","block");it.style.marginBottom="8px";const bt=el("button","btn sm primary","＋ Добавить в мир");
@@ -4161,7 +4163,7 @@ function tabStory(w,body){
 function tabAbout(w,body){
   const kv=el("div","kv");
   const blk=(t,v)=>{if(!v)return;kv.append(el("b",null,t));kv.append(el("div","block",v));};
-  blk("Описание",w.desc);blk("Правила и условия",w.rules);blk("Места",w.places);blk("Твой герой",(w.hero.name?w.hero.name+". ":"")+(w.hero.desc||""));
+  blk("Описание",w.desc);if(devMode())blk("Правила и условия",w.rules);blk("Места",w.places);blk("Твой герой",(w.hero.name?w.hero.name+". ":"")+(w.hero.desc||""));
   body.append(kv);
   {const cr=crestsOf(w);if(cr.length){const dd=el("details","sp");dd.append(el("summary",null,"🛡 Гербы мира ("+cr.length+")"));const g=el("div");g.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:8px";
     cr.forEach(c=>{const it=el("div","block");it.style.textAlign="center";const im=document.createElement("img");im.src=crestSrc(c);im.alt=c.t;im.loading="lazy";im.style.cssText="width:84px;height:auto";const b=el("b",null,c.t);b.style.display="block";b.style.fontSize="13px";const m=el("div","note",c.m);m.style.fontStyle="italic";it.title=c.d;it.append(im,b,m);it.onclick=()=>alert(c.t+" "+c.m+"\n\n"+c.d);g.append(it);});dd.append(g);body.append(dd);}}
@@ -4192,6 +4194,7 @@ function renderWorldEdit(){
 
 // ---- РЕДАКТОР ПЕРСОНАЖА
 function renderCharEdit(){
+  if(!route.draft&&!devMode()){go({v:"profile",id:route.id},true);return;}
   const c=route.draft||C(route.id);const w=W(c.worldId);$("hTitle").textContent=route.draft?"Новый персонаж":c.name;const p=el("div","page editor");
   const ar=el("div","ava-row");ar.style.flexDirection="column";ar.style.alignItems="stretch";
   if(!Array.isArray(c.photos))c.photos=[];if(c.avatar&&!c.photos.length)c.photos=[c.avatar];
