@@ -720,7 +720,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=597;
+const APP_VER=598;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -4505,7 +4505,7 @@ function renderScene(){
     // v474: ответа нет (связь оборвалась, ошибка) — ход игрока на месте, и видно, чем его повторить
     if(live===undefined&&!busy&&x.history.length&&x.history[x.history.length-1].role==="user"){const rb=el("button","btn primary sm","▸ Получить ответ рассказчика");rb.style.margin="6px auto";rb.style.display="block";rb.onclick=()=>{lastErr="";run();};log.append(rb);}
     const sp=firstDraw&&live===undefined?loadPos(log):null;if(sp&&sp!=="b"&&!isNaN(+sp)){stickScroll(log,false,+sp);log._follow=false;}else if(sp==="b"){stickScroll(log,true,st);}else if(firstDraw&&live===undefined&&!x.history.length&&x.prologue){log.scrollTop=0;log._follow=false;}else stickScroll(log,atB,st);send.disabled=busy;stop.hidden=!busy;}
-  function cutEl(m,i){const c=m.cut;const box=el("div","cutscene"+(c.kind==="mini"?" mini":""));if(i>=0)box.dataset.mi=i;box.append(el("div","plabel",(c.kind==="mini"?"За кадром":"Сцена")+(c.title?" · "+c.title:"")));
+  function cutEl(m,i){const c=m.cut;const box=el("div","cutscene"+(c.kind==="mini"?" mini":""));if(i>=0)box.dataset.mi=i;if(c.kind==="mini")box.append(el("div","plabel","За кадром"+(c.title?" · "+c.title:"")));// v598: у обычной сцены подписи нет — текст идёт как продолжение истории
     if(c.img){const im=el("img");im.src=c.img;im.alt=c.title||"";box.append(im);}
     const bb=el("div","b");fmt(bb,String(m.content||"").replace(/^\[ЗА КАДРОМ[^\]]*\]\n/,""));box.append(bb);
     if((c.choices||[]).length){if(c.chosen==null&&!busy){const cs=el("div","choices");c.choices.forEach((v,k)=>{const b=el("button","btn",v.label);if(v.cost){b.append(el("small","cost",v.cost));}b.onclick=()=>{if(busy)return;c.chosen=k;const st=storyOf(w);if(v.live){x.updated=Date.now();save();drawLog();toast("Живёшь сам: время идёт ходами");return;}if(v.skip){if(skipDays(w,x,+v.skip)){save();drawLog();run();}else{c.chosen=null;save();drawLog();}return;}if(v.cg&&st){const cs=(st.cutscenes||[]).find(z=>z&&z.id===c.id);const cc=(st.cutCall||{})[c.id];const K=(cs&&cs.call)||{};if(v.cg==="go"&&cs){x.history.push({role:"user",content:K.goAct||("*"+v.label+"*")});cutPlay(w,cs);save();drawLog();return;}if(cc){if(v.cg==="no"){cc.no=true;cc.until=Math.min(cc.until,st.day);}else cc.later=true;}x.history.push({role:"user",content:(v.cg==="no"?K.noAct:K.laterAct)||("*"+v.label+"*")});x.updated=Date.now();save();drawLog();run();return;}if(st){st.flags=st.flags||{};(v.flags||[]).forEach(f=>{st.flags[f]=true;});flagEnding(st);}x.history.push({role:"user",content:v.act||("*"+v.label+"*")});x.updated=Date.now();if(v.cut&&st&&!st.pending&&cutsceneCheck(w)){save();drawLog();return;}save();drawLog();run();};cs.append(b);});box.append(cs);}
