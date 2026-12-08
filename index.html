@@ -716,7 +716,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=584;
+const APP_VER=585;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -2696,6 +2696,9 @@ function fixAll(){fixRelModel();fixDefaultStages();setTimeout(defaultPortraits,3
 const devMode=()=>!!(S.api&&S.api.personal);
 // v584: игрок видит только тех, с кем герой уже знаком; автор (режим автора) — всех.
 function knownChar(w,c){if(devMode()||!w||!c)return true;if(c.id===w.heroId)return true;const k=(w.know||{})[c.id];if(k&&(k.n||0)>0)return true;return (c.chats||[]).some(x=>(x.history||[]).length>0);}
+// v585: что игрок уже узнал о персонаже по ходу истории: открытые части c.reveal [{text, flag}] (флаг ставит катсцена/флешбэк) + записи «уши и глаза», где он упомянут.
+function knownFacts(w,c){const out=[];if(!w||!c)return out;const st=w.story||{};const F=st.flags||{};(c.reveal||[]).forEach(r=>{if(r&&r.text&&(!r.flag||F[r.flag]))out.push(r.text);});if(c.id!==w.heroId&&Array.isArray(st.ears))st.ears.forEach(e=>{if(e&&e.text&&nameIn(c.name,e.text)&&!out.includes(e.text))out.push(e.text);});return out;}
+function playerLine(c){const t=String(c.pub||"").trim();if(!t)return "";const i=t.search(/[.!?…](\s|$)/);return i>0&&i<200?t.slice(0,i+1):t.slice(0,200);}
 const CLEAN_PRESETS={"Южное побережье":"presets/south-clean.json"};
 const ADDONS={"Южное побережье":[
   {file:"presets/addons/south-liz.json",names:["Лиз"],title:"Лиз — мать Пипа",desc:"Вдова-пастушка с соседнего двора. Через неё тайна Уилла может уйти в деревню: у неё уговор с Брамом."},
@@ -3129,7 +3132,7 @@ function renderNav(){
 }
 function charCard(c,withWorld){
   const w=W(c.worldId);const card=el("div","card");card.style.position="relative";card.style.cursor="pointer";const im=el("div","img");avatarEl(im,c);const bd=el("div","body");
-  bd.append(el("div","nm",c.name),el("div","ds",c.short||c.state.now||""),el("div","mt",(withWorld&&w?w.name+" · ":"")+c.chats.reduce((n,x)=>n+x.history.length,0)+" сообщ."+(c.chats.length>1?" · "+c.chats.length+" разг.":"")));
+  bd.append(el("div","nm",c.name),el("div","ds",devMode()?(c.short||c.state.now||""):playerLine(c)),el("div","mt",(withWorld&&w?w.name+" · ":"")+c.chats.reduce((n,x)=>n+x.history.length,0)+" сообщ."+(c.chats.length>1?" · "+c.chats.length+" разг.":"")));
   const del=el("button","btn ghost sm warn","✕");del.title="Удалить персонажа";del.style.position="absolute";del.style.top="6px";del.style.right="6px";del.style.background="var(--panel)";del.onclick=e=>{e.stopPropagation();if(!confirm("Удалить «"+c.name+"» со всеми разговорами?"))return;S.chars=S.chars.filter(x=>x.id!==c.id);S.scenes.forEach(x=>x.charIds=x.charIds.filter(id=>id!==c.id));save();render();};
   const wr=el("button","btn primary sm");wr.innerHTML=ICONS.chat+"<span>Написать</span>";wr.style.display="flex";wr.style.alignItems="center";wr.style.justifyContent="center";wr.style.gap="6px";wr.querySelector("svg").style.cssText="width:16px;height:16px";wr.style.margin="0 10px 10px";wr.onclick=e=>{e.stopPropagation();go({v:"chat",id:c.id});};
   if(c.away&&!c.dead){card.style.opacity=".75";bd.append(el("div","mt","🌫 фон"+(c.awayWhere?": "+c.awayWhere:"")));card.append(im,bd,del);}else if(c.dead){card.style.opacity=".6";card.style.filter="grayscale(.8)";bd.append(el("div","mt","✝ умер(ла)"+(c.deadWhen?": "+c.deadWhen:"")));card.append(im,bd,del);}else card.append(im,bd,wr,del);card.onclick=()=>go({v:"profile",id:c.id});return card;
@@ -3144,7 +3147,7 @@ function renderProfile(){
   const info=el("div");info.style.display="flex";info.style.flexDirection="column";info.style.gap="4px";info.style.minWidth="0";
   const nm=el("div",null,c.name);nm.style.fontSize="22px";nm.style.fontWeight="700";info.append(nm);
   {const cr=crestsOf(w).find(x=>(x.who||[]).includes(c.name));if(cr){const im=document.createElement("img");im.src=crestSrc(cr);im.alt=cr.t;im.title=cr.t+" "+cr.m;im.style.cssText="width:40px;height:auto;margin:2px 0";info.append(im);}}
-  if(c.short)info.append(el("div","note",c.short));if((c.pub||"").trim()){const pb=el("div","note",c.pub.trim());pb.style.whiteSpace="pre-wrap";pb.style.marginTop="6px";info.append(pb);}
+  if(c.short&&AUTH)info.append(el("div","note",c.short));if((c.pub||"").trim()){const pb=el("div","note",c.pub.trim());pb.style.whiteSpace="pre-wrap";pb.style.marginTop="6px";info.append(pb);}
   const meta=el("div","note",(w?wTitle(w)+" · ":"")+c.chats.reduce((n,x)=>n+x.history.length,0)+" сообщ. · "+c.chats.length+" разг.");info.append(meta);
   {const ph=photosOf(c);if(ph.length>1){const strip=el("div","pstrip");ph.forEach((src,i)=>{const t=document.createElement("img");t.src=src;t.alt="";t.onclick=()=>openGallery(ph,i);strip.append(t);});info.append(strip);}}
   if(c.tags.length){const tg=el("div","row");c.tags.forEach(t=>tg.append(el("span","pill",t)));info.append(tg);}
@@ -3161,9 +3164,10 @@ function renderProfile(){
   const tst=el("button","btn","🧪 Проверить реакцию");tst.title="Отдельный разговор-проба: показатели можно выставить руками, основная игра не меняется";tst.onclick=()=>{if(c.id===(w&&w.heroId)){toast("Это твой герой");return;}newSandbox(c);};acts.append(go1,mvm,nc);if(AUTH)acts.append(tst,ed,avb,ai,co);p.append(acts);
   // состояние
   const st=c.state;const kv=el("div","kv");const blk=(t,v)=>{if(!v)return;kv.append(el("b",null,t));kv.append(el("div","block",v));};
-  if(AUTH){blk("Сейчас",st.now);blk("Настроение",st.mood);}blk("К тебе",(st.relUser||"")+(st.relUser?"\n":"")+"Доверие: "+trustWord(st.trust,st)+"\nСимпатия: "+likeWord(st.like)+"\nУважение: "+respectWord(st.respect)+(st.grudge>0?"\nОбида: "+grudgeWord(st.grudge)+(st.grudgeWhy?" ("+st.grudgeWhy+")":""):"")+(st.warm>0?"\nТепло: "+warmWord(st.warm)+(st.warmWhy?" ("+st.warmWhy+")":""):"")+((Array.isArray(c.stages)&&c.stages.length)?"\n"+(c.stagesAuto?"Ступень близости: ":"Ступень пути: ")+stgName(c,stageOf(c),st.loveKind)+" ("+(stageOf(c)+1)+" из "+c.stages.length+")":""));blk("История ваших отношений",st.arc);blk("Цели",(st.goals||[]).join("; "));
+  if(AUTH){blk("Сейчас",st.now);blk("Настроение",st.mood);}blk("К тебе",(AUTH&&st.relUser?st.relUser+"\n":"")+"Доверие: "+trustWord(st.trust,st)+"\nСимпатия: "+likeWord(st.like)+"\nУважение: "+respectWord(st.respect)+(st.grudge>0?"\nОбида: "+grudgeWord(st.grudge)+(st.grudgeWhy?" ("+st.grudgeWhy+")":""):"")+(st.warm>0?"\nТепло: "+warmWord(st.warm)+(st.warmWhy?" ("+st.warmWhy+")":""):"")+((Array.isArray(c.stages)&&c.stages.length)?"\n"+(c.stagesAuto?"Ступень близости: ":"Ступень пути: ")+stgName(c,stageOf(c),st.loveKind)+" ("+(stageOf(c)+1)+" из "+c.stages.length+")":""));if(AUTH)blk("История ваших отношений",st.arc);if(AUTH)blk("Цели",(st.goals||[]).join("; "));
   if(kv.childNodes.length){p.append(el("h2",null,"Состояние"));p.append(kv);}
   if(w&&w.heroId===c.id)p.append(el("div","banner","Это твой герой: ты играешь за "+c.name+". Сменить можно в мире — «Ты играешь за»."));if(w&&storyOf(w)&&isPlayable(c)){const pb=el("button","btn primary");pb.style.cssText="width:100%;margin:8px 0;padding:12px;font-size:16px";pb.textContent=w.heroId===c.id?"▶ «История "+genName(c.name)+"»":"🎭 Играть за "+c.name;pb.title="Начать историю, где ты — "+c.name;pb.onclick=()=>{if(w.heroId===c.id)openMainStory(w);else playAs(w,c);};p.append(pb);}
+  {const kf=knownFacts(w,c);if(!AUTH||kf.length){p.append(el("h2",null,w&&c.id!==w.heroId?"Что "+heroName(w)+" знает":"Что известно"));if(kf.length){const ul=el("div","kv");kf.forEach(t=>ul.append(el("div","block",t)));p.append(ul);}else p.append(el("div","note","Пока ничего, кроме того, что видно со стороны. Узнаёшь по ходу истории."));}}
   // внешность — для генерации картинок
   if(c.look||c.lookEn){p.append(el("h2",null,"Внешность"));const copyT=async(t,btn)=>{try{await navigator.clipboard.writeText(t);toast("Скопировано — вставь в генератор картинок.");}catch(e){showCopy("Скопируй",t,"",true);}};
     if(c.look){p.append(el("div","block",c.look));}const r=el("div","row");
@@ -4163,7 +4167,7 @@ function tabStory(w,body){
 function tabAbout(w,body){
   const kv=el("div","kv");
   const blk=(t,v)=>{if(!v)return;kv.append(el("b",null,t));kv.append(el("div","block",v));};
-  blk("Описание",w.desc);if(devMode())blk("Правила и условия",w.rules);blk("Места",w.places);blk("Твой герой",(w.hero.name?w.hero.name+". ":"")+(w.hero.desc||""));
+  blk("Описание",w.desc);if(devMode()){blk("Правила и условия",w.rules);blk("Места",w.places);}if(devMode())blk("Твой герой",(w.hero.name?w.hero.name+". ":"")+(w.hero.desc||""));
   body.append(kv);
   {const cr=crestsOf(w);if(cr.length){const dd=el("details","sp");dd.append(el("summary",null,"🛡 Гербы мира ("+cr.length+")"));const g=el("div");g.style.cssText="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:8px";
     cr.forEach(c=>{const it=el("div","block");it.style.textAlign="center";const im=document.createElement("img");im.src=crestSrc(c);im.alt=c.t;im.loading="lazy";im.style.cssText="width:84px;height:auto";const b=el("b",null,c.t);b.style.display="block";b.style.fontSize="13px";const m=el("div","note",c.m);m.style.fontStyle="italic";it.title=c.d;it.append(im,b,m);it.onclick=()=>alert(c.t+" "+c.m+"\n\n"+c.d);g.append(it);});dd.append(g);body.append(dd);}}
