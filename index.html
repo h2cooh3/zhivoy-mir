@@ -716,7 +716,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=585;
+const APP_VER=586;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -4655,7 +4655,10 @@ $("persistBtn").onclick=async()=>{try{await navigator.storage.persist();}catch(e
 
 // ============ СТАРТ ============
 applyTheme();
-(async()=>{await load();try{if(useIdb&&!S.snapsCleaned){const all=await idb.all("snaps");for(const sn of all)await idb.del("snaps",sn.id);S.snapsCleaned=Date.now();save();}}catch(e){}let _m=false;try{scrubSpoilers();_m=fixGeo();if(fixDesc())_m=true;if(fixBess())_m=true;if(fixLooks())_m=true;if(sortChars())_m=true;}catch(e){}if(fixOpening()||_m)save();applyTheme();pushHist();if(!S.worlds.length&&!S.sync.on&&!S.defaultLoaded){try{const r=await fetch("presets/south-clean.json",{cache:"no-store"});if(r.ok){S.defaultLoaded=true;await importFile(await r.blob());
+// v586: тестовая ссылка ?test — игра идёт через посредника автора (Supabase), ключ у тестера не нужен и в приложение не попадает.
+const TEST_PROXY="https://pkergfniqhcmncmnxrzf.supabase.co/functions/v1/quick-worker";
+function applyTestProxy(){try{if(!/[?&]test\b/.test(location.search))return false;const A=S.api=S.api||{};if(A.key&&!A.proxy)return false;A.provider="deepseek";A.base=TEST_PROXY;A.key="test";A.model="deepseek-flash";A.cheap="";A.proxy=true;return true;}catch(e){return false;}}
+(async()=>{await load();if(applyTestProxy())save();try{if(useIdb&&!S.snapsCleaned){const all=await idb.all("snaps");for(const sn of all)await idb.del("snaps",sn.id);S.snapsCleaned=Date.now();save();}}catch(e){}let _m=false;try{scrubSpoilers();_m=fixGeo();if(fixDesc())_m=true;if(fixBess())_m=true;if(fixLooks())_m=true;if(sortChars())_m=true;}catch(e){}if(fixOpening()||_m)save();applyTheme();pushHist();if(!S.worlds.length&&!S.sync.on&&!S.defaultLoaded){try{const r=await fetch("presets/south-clean.json",{cache:"no-store"});if(r.ok){S.defaultLoaded=true;await importFile(await r.blob());
     // v383: мир по умолчанию сразу со всеми дополнениями — автор не должен добавлять их руками
     try{const nw=S.worlds[S.worlds.length-1];if(nw&&missingAddons(nw).length){toast("Достраиваю мир…");await applyAllAddons(nw,null);}}catch(e){}}}catch(e){}}render();if(S.sync.on){try{if(await syncPull(false))render();}catch(e){}if(S.sync.dirty)schedulePush();}try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}if(!S.api.key){fillSettings();drawSnaps();storeInfo();$("dlg").showModal();}try{await autoBuildCheck();}catch(e){}})();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){navigator.serviceWorker.register("sw.js").catch(()=>{});}
