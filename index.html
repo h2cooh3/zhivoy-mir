@@ -464,6 +464,8 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const esc=t=>String(t==null?"":t);
 const DEF_MODEL={anthropic:"claude-sonnet-5-5",openai:"",deepseek:"deepseek-flash"};
 const DEF_CHEAP={anthropic:"claude-haiku-5-5",openai:"",deepseek:""};
+// Чинит написание модели Claude: «Opus 5.5», «claude-opus-5.5», «claude opus 5 5» → «claude-opus-5-5».
+function fixModelName(m,provider){let s=String(m||"").trim();if(provider!=="anthropic"||!s)return s;s=s.toLowerCase().replace(/[\s_.]+/g,"-").replace(/-+/g,"-").replace(/^-|-$/g,"");if(/^(opus|sonnet|haiku|fable)\b/.test(s))s="claude-"+s;return s;}
 
 // ============ ДАННЫЕ ============
 const S={api:{provider:"deepseek",base:"",key:"",model:DEF_MODEL.deepseek,cheap:DEF_CHEAP.deepseek,temp:0.85,maxtok:1200,budget:40000,every:12,drama:3,len:"short",layout:"split",frank:"adult",hero:"strict",eco:false,pIn:"2",pCache:"0.1",pOut:"10"},usage:{calls:0,inp:0,cacheR:0,cacheW:0,out:0,by:{}},
@@ -775,7 +777,8 @@ async function callModel(o){const st=!!(o&&o.onText);const G=stallGuard(o&&o.sig
   catch(e){throw G.err(e);}finally{G.done();}}
 async function callModelRaw({stable="",dynamic="",msgs:msgs0,onText,maxTokens,cheap=false,signal,purpose="chat",cacheMsgs=false,json=false,beat,loud=false}){let msgs=(Array.isArray(msgs0)&&msgs0.length&&msgs0[0].role==="assistant")?[{role:"user",content:"[Начало]"},...msgs0]:msgs0;
   const A=S.api;if(!A.key)throw new Error("Нет API-ключа — открой «Настройки».");
-  const model=cheap?(A.cheap||A.model):A.model;if(!model)throw new Error("Укажи модель в настройках.");
+  if(A.provider==="anthropic"&&Array.isArray(msgs)&&msgs.length&&msgs[msgs.length-1].role==="assistant")msgs=[...msgs,{role:"user",content:"[Продолжай.]"}];
+  const model=fixModelName(cheap?(A.cheap||A.model):A.model,A.provider);if(!model)throw new Error("Укажи модель в настройках.");
   msgs=normalize(msgs);if((purpose==="scene"||purpose==="chat")&&!loud)msgs=cleanHistStable(msgs);msgs=msgs.map(m=>m&&m.edited?{role:m.role,content:m.content}:m);reqInfo={st:String(stable||"").length,dy:String(dynamic||"").length,ms:msgs.reduce((n,m)=>n+String(typeof m.content==="string"?m.content:JSON.stringify(m.content)).length,0),n:msgs.length,think:!!(S.api.think&&!cheap)};const mt=maxTokens||K().maxtok||1200;const stream=!!onText;const U={inp:0,cacheR:0,cacheW:0,out:0};const take=u=>{if(!u)return;if(u.input_tokens!=null)U.inp=u.input_tokens;if(u.cache_read_input_tokens!=null)U.cacheR=u.cache_read_input_tokens;if(u.cache_creation_input_tokens!=null)U.cacheW=u.cache_creation_input_tokens;if(u.output_tokens!=null)U.out=u.output_tokens;if(u.prompt_tokens!=null){const cr=(u.prompt_tokens_details&&u.prompt_tokens_details.cached_tokens)||u.cached_tokens||0;U.inp=u.prompt_tokens-cr;U.cacheR=cr;}if(u.completion_tokens!=null)U.out=u.completion_tokens;};
   if(A.provider==="anthropic"){
     // В system — только неизменное. Меняющийся контекст (факты, настроение, драматург) кладём в начало последнего
@@ -855,7 +858,7 @@ async function contNext(hist,base,onDelta){const l=hist[hist.length-1];const kee
   const full=await continueReply(base,keep,t=>onDelta(t.slice(keep.length).replace(/^\s+/,"")),2);const d=full.slice(keep.length);
   const txt=d.replace(/^\s+/,"");if(txt)hist.push({role:"assistant",content:txt,cont:true,join:d.slice(0,d.length-txt.length)});}
 async function continueReply(base,partial,onText,maxRounds){let text=partial;for(let k=0;k<(maxRounds||2);k++){
-  const ant=S.api.provider==="anthropic";const tail=ant?[{role:"assistant",content:text.replace(/\s+$/,"")}]:[{role:"assistant",content:text},{role:"user",content:CONT_ASK}];
+  const tail=[{role:"assistant",content:text},{role:"user",content:CONT_ASK}];
   const more=await callModel(Object.assign({},base,{msgs:[...base.msgs,...tail],onText:t=>onText&&onText(glue(text,t))}));text=glue(text,more);if(lastStop!=="length"&&!looksCut(text))break;}
   return text;}
 function parseJSON(t){t=String(t||"").trim();t=t.replace(/^```(?:json)?/i,"").replace(/```$/,"").trim();const a=t.indexOf("{");if(a<0)throw new Error("Модель вернула не JSON");
