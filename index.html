@@ -714,7 +714,7 @@ async function load(){
       }
     }catch(e){}
   }
-  if(d){if(d.theme)S.theme=d.theme;if(d.lastWorld)S.lastWorld=d.lastWorld;if(Array.isArray(d.ai))S.ai=d.ai;if(d.lastChat)S.lastChat=d.lastChat;if(d.sync)Object.assign(S.sync,d.sync);if(d.stamp)S.stamp=d.stamp;if(d.gone&&typeof d.gone==="object")S.gone=d.gone;if(Array.isArray(d.sent))S.sent=d.sent;if(d.snapsCleaned)S.snapsCleaned=d.snapsCleaned;Object.assign(S.api,d.api||{});if(S.api.drama==null)S.api.drama=2;if(!S.api.len)S.api.len="short";if(!S.api.layout)S.api.layout="split";if(!S.api.hero)S.api.hero="strict";if(S.api.model==="claude-sonnet-5")S.api.model="claude-sonnet-5-5";if(S.api.cheap==="claude-haiku-5")S.api.cheap="claude-haiku-5-5";Object.assign(S.persona,d.persona||{});if(d.usage)Object.assign(S.usage,d.usage);if(Array.isArray(d.usageLog))S.usageLog=d.usageLog;S.worlds=d.worlds||[];S.chars=d.chars||[];S.scenes=d.scenes||[];}
+  if(d){if(d.theme)S.theme=d.theme;if(d.lastWorld)S.lastWorld=d.lastWorld;if(Array.isArray(d.ai))S.ai=d.ai;if(d.lastChat)S.lastChat=d.lastChat;if(d.sync)Object.assign(S.sync,d.sync);if(d.stamp)S.stamp=d.stamp;if(d.gone&&typeof d.gone==="object")S.gone=d.gone;if(Array.isArray(d.sent))S.sent=d.sent;if(d.snapsCleaned)S.snapsCleaned=d.snapsCleaned;Object.assign(S.api,d.api||{});if(S.api.drama==null)S.api.drama=2;if(!S.api.len)S.api.len="short";if(!S.api.layout)S.api.layout="split";if(!S.api.hero)S.api.hero="strict";if(S.api.model==="claude-sonnet-5")S.api.model="claude-sonnet-5-5";if(S.api.cheap==="claude-haiku-5")S.api.cheap="claude-haiku-5-5";/* v606: по просьбе автора (18.12.2026) разговоры с Opus переведены на Sonnet 5.5, служебные вызовы (режиссёр, хранитель, драматург, память) — на Haiku 5.5. Один раз: если потом снова выбрать Opus, выбор останется. */if(!S.api.mig606){S.api.mig606=1;if(S.api.provider==="anthropic"){let ch=false;if(/opus/i.test(S.api.model||"")){S.api.model="claude-sonnet-5-5";ch=true;}if(!/haiku/i.test(S.api.cheap||"")){S.api.cheap="claude-haiku-5-5";ch=true;}if(ch)setTimeout(()=>{try{toast("Модели: разговоры — Sonnet 5.5, режиссёр — Haiku 5.5 (так дешевле). Поменять можно в «Настройках».");}catch(e){}},2500);}}Object.assign(S.persona,d.persona||{});if(d.usage)Object.assign(S.usage,d.usage);if(Array.isArray(d.usageLog))S.usageLog=d.usageLog;S.worlds=d.worlds||[];S.chars=d.chars||[];S.scenes=d.scenes||[];}
   dropGone();
   S.worlds.forEach(w=>Object.assign(w,Object.assign(blankWorld(),w)));
   S.chars.forEach(c=>{const b=blankChar();const hadV2=c.scaleV===2;Object.assign(c,Object.assign(b,c));c.state=Object.assign(b.state,c.state||{});wireChar(c);if(!hadV2){if(c.inertia&&c.inertia<=5&&c._oldInertia===undefined){c.inertia=c.inertia*2;}if(typeof c.state.trust==="number"&&c.state.trust>=0&&c.state.trust<=10&&c.state.trustOld!==false){c.state.trust=Math.round(c.state.trust*2-10);}c.scaleV=2;}});
@@ -722,7 +722,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=605;
+const APP_VER=606;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -775,7 +775,7 @@ function stallGuard(signal,first,idle){const ac=new AbortController();let t=null
 async function callModel(o){const st=!!(o&&o.onText);const G=stallGuard(o&&o.signal,st?90000:240000,90000);
   try{return await callModelRaw(Object.assign({},o,{signal:G.signal,beat:G.beat,onText:st?(t=>{G.beat();o.onText(t);}):undefined}));}
   catch(e){throw G.err(e);}finally{G.done();}}
-async function callModelRaw({stable="",dynamic="",msgs:msgs0,onText,maxTokens,cheap=false,signal,purpose="chat",cacheMsgs=false,json=false,beat,loud=false}){let msgs=(Array.isArray(msgs0)&&msgs0.length&&msgs0[0].role==="assistant")?[{role:"user",content:"[Начало]"},...msgs0]:msgs0;
+async function callModelRaw({stable="",head="",dynamic="",msgs:msgs0,onText,maxTokens,cheap=false,signal,purpose="chat",cacheMsgs=false,json=false,beat,loud=false}){let msgs=(Array.isArray(msgs0)&&msgs0.length&&msgs0[0].role==="assistant")?[{role:"user",content:"[Начало]"},...msgs0]:msgs0;
   const A=S.api;if(!A.key)throw new Error("Нет API-ключа — открой «Настройки».");
   if(A.provider==="anthropic"&&Array.isArray(msgs)&&msgs.length&&msgs[msgs.length-1].role==="assistant")msgs=[...msgs,{role:"user",content:"[Продолжай.]"}];
   const model=fixModelName(cheap?(A.cheap||A.model):A.model,A.provider);if(!model)throw new Error("Укажи модель в настройках.");
@@ -783,7 +783,9 @@ async function callModelRaw({stable="",dynamic="",msgs:msgs0,onText,maxTokens,ch
   if(A.provider==="anthropic"){
     // В system — только неизменное. Меняющийся контекст (факты, настроение, драматург) кладём в начало последнего
     // сообщения: тогда мир, карточка и вся прошлая переписка совпадают с прошлым ходом и читаются из кэша (10% цены).
-    const sys=[];if(stable)sys.push({type:"text",text:stable,cache_control:{type:"ephemeral"}});
+    // v606: мир — отдельный кэш. Когда в сцену входит или уходит человек, меняется только часть после мира,
+    // а сам мир (правила, места) по-прежнему читается из кэша, а не записывается заново.
+    const sys=[];if(stable){const hd=String(head||"");if(hd.length>2000&&stable.startsWith(hd)&&stable.length>hd.length+200){sys.push({type:"text",text:hd,cache_control:{type:"ephemeral"}});sys.push({type:"text",text:stable.slice(hd.length).replace(/^\s+/,""),cache_control:{type:"ephemeral"}});}else sys.push({type:"text",text:stable,cache_control:{type:"ephemeral"}});}
     const lastI=msgs.length-1;let dynInMsg=false;
     if(dynamic&&lastI>=0&&msgs[lastI].role==="user"){dynInMsg=true;}else if(dynamic)sys.push({type:"text",text:dynamic});
     msgs=msgs.map((m,j)=>{if(j===lastI&&dynInMsg)return {role:m.role,content:[{type:"text",text:"[СЛУЖЕБНЫЙ КОНТЕКСТ — не слова собеседника, не отвечай на него напрямую]\n"+dynamic},{type:"text",text:"[СООБЩЕНИЕ СОБЕСЕДНИКА]\n"+m.content}]};if(cacheMsgs&&j===lastI-1)return {role:m.role,content:[{type:"text",text:m.content,cache_control:{type:"ephemeral"}}]};return m;});
@@ -4564,7 +4566,7 @@ function renderScene(){
   async function contScene(){if(busy)return;const l=x.history[x.history.length-1];if(!l||l.role!=="assistant")return;delete l.partial;
     busy=true;lastErr="";ctl=new AbortController();drawLog("");
     try{const pre=normalize(x.history.slice(x.sumIdx));const merged=pre.pop().content;const msgs=pre;const lm=msgs[msgs.length-1];if(!msgs.length||lm.role!=="user")msgs.push({role:"user",content:(x.noHero?"[Продолжай сцену. Героя здесь нет.]":"[Герой молчит и наблюдает. Продолжай сцену.]")});
-      const base={stable:sceneStable(x),dynamic:sceneDynamic(x),msgs,signal:ctl.signal,maxTokens:Math.max(K().maxtok,2000),purpose:"scene",cacheMsgs:true,loud:loudCast(x.charIds.map(C).filter(Boolean)).length>0};
+      const base={stable:sceneStable(x),head:worldBlock(W(x.worldId)),dynamic:sceneDynamic(x),msgs,signal:ctl.signal,maxTokens:Math.max(K().maxtok,2000),purpose:"scene",cacheMsgs:true,loud:loudCast(x.charIds.map(C).filter(Boolean)).length>0};
       const tmp=[{role:"assistant",content:merged}];await contNext(tmp,base,t=>liveText(log,t));if(tmp[1])x.history.push(tmp[1]);}
     catch(e){lastErr=friendly(e);}
     finally{busy=false;ctl=null;save();drawLog();}}
@@ -4593,7 +4595,7 @@ function renderScene(){
     try{const liveLen=x.history.slice(x.sumIdx).reduce((n,m)=>n+m.content.length,0);if(liveLen>K().budget&&x.history.length-x.sumIdx>K().keep){await compressHistory(x,"Рассказчик",w);}
       if(dramaDue(x,x.history)){toast("Драматург думает…");try{const d=await dramaForScene(x);toast(dramaStr(d));who.firstChild.textContent=x.charIds.map(id=>(C(id)||{}).name).filter(Boolean).join(", ");}catch(e){if(e.name==="AbortError")throw e;toast("Драматург промолчал: "+friendly(e),true);}}
       const msgs=mergeRoles(x.history.slice(x.sumIdx));const last=msgs[msgs.length-1];if(!msgs.length||last.role!=="user")msgs.push({role:"user",content:msgs.length?(x.noHero?"[Продолжай сцену. Героя здесь нет.]":"[Герой молчит и наблюдает. Продолжай сцену.]"):(x.prologue?"[Пролог уже прочитан игроком. Продолжай историю с того места, где он оборвался.]":"[Сцена начинается. Опиши место и то, что делают персонажи.]")});
-      const base={stable:sceneStable(x),dynamic:sceneDynamic(x),msgs,onText:t=>{live=t;liveText(log,t);},signal:ctl.signal,maxTokens:replyTokens(),purpose:"scene",cacheMsgs:true,loud:loudCast(x.charIds.map(C).filter(Boolean)).length>0};
+      const base={stable:sceneStable(x),head:worldBlock(W(x.worldId)),dynamic:sceneDynamic(x),msgs,onText:t=>{live=t;liveText(log,t);},signal:ctl.signal,maxTokens:replyTokens(),purpose:"scene",cacheMsgs:true,loud:loudCast(x.charIds.map(C).filter(Boolean)).length>0};
       let text=await callModel(base);text=await finishReply(base,text,t=>{live=t;liveText(log,t,"… ответ оборвался, дописываю");});text=await antiLoop(base,text,x.history,t=>{live=t;liveText(log,t,"⟳ ответ повторял прошлые — пишу заново");});{const lu=[...x.history].reverse().find(m=>m.role==="user");if(lu&&!base.loud)text=_dropEcho(text,lu.content)||text;{const t2=String(text).split("\n").filter(l=>!_TICLINE.test(l)).join("\n").replace(/\n{3,}/g,"\n\n").trim();if(t2.length>40)text=t2;}}x.history.push({role:"assistant",content:text.trim()});try{shiftTick(x.charIds);}catch(e){}if(x.main){const ad=autoCast(x,text,true);if(ad.length)toast("В сцене: "+ad.join(", "));}cueTick(w,x);if(x.drama)x.drama.cue="";}
     catch(e){if(live)x.history.push({role:"assistant",content:live,partial:true});lastErr=friendly(e);}
     finally{busy=false;ctl=null;x.updated=Date.now();save();drawLog();}
@@ -4640,7 +4642,7 @@ $("key").addEventListener("input",()=>{const v=$("key").value.trim();if(v!==S.ap
 $("keyEye").onclick=()=>{const i=$("key");i.type=i.type==="password"?"text":"password";};
 // v574: тестировщику достаточно вставить ключ — провайдер и модель угадываются по виду ключа.
 function guessProvider(k){const A=S.api;k=String(k||"");
-  if(/^sk-ant-/.test(k)){A.provider="anthropic";A.base="";if(!/claude/i.test(A.model||""))A.model=DEF_MODEL.anthropic;if(A.cheap&&!/claude/i.test(A.cheap))A.cheap=DEF_CHEAP.anthropic;}
+  if(/^sk-ant-/.test(k)){A.provider="anthropic";A.base="";if(!/claude/i.test(A.model||""))A.model=DEF_MODEL.anthropic;if(!A.cheap||!/claude/i.test(A.cheap))A.cheap=DEF_CHEAP.anthropic;}
   else if(/^sk-or-/.test(k)){A.provider="openai";A.base="https://openrouter.ai/api/v1";}
   else if(/^sk-(proj|svcacct)-/.test(k)){A.provider="openai";A.base="";}
   else if(/^sk-[0-9a-f]{32}$/i.test(k)){A.provider="deepseek";A.base="";if(!/deepseek/i.test(A.model||""))A.model="deepseek-flash";if(A.cheap&&!/deepseek/i.test(A.cheap))A.cheap="";}
