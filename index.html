@@ -722,7 +722,7 @@ async function load(){
   save();
 }
 let saveT,_prevIds=null;
-const APP_VER=606;
+const APP_VER=607;
 // удалённое не возвращается, даже если старая версия приложения на другом устройстве «освежила» его (поменяла updated); вернуть можно только явно — восстановлением/импортом здесь (revived)
 const isGone=(o,g)=>{const t=(g||S.gone||{})[o.id];return !!t&&!((o.revived||0)>t);};
 function dropGone(){try{const n0=S.worlds.length+S.chars.length+S.scenes.length;S.worlds=S.worlds.filter(o=>!isGone(o));S.chars=S.chars.filter(o=>!isGone(o));S.scenes=S.scenes.filter(o=>!isGone(o));return n0-(S.worlds.length+S.chars.length+S.scenes.length);}catch(e){return 0;}}
@@ -2056,7 +2056,10 @@ function sampleStems(t){return (String(t).toLowerCase().replace(/ё/g,"е").matc
 function sampleUsed(item,texts){const st=[...new Set(sampleStems(item))];if(st.length<2)return false;const need=st.length<=3?2:Math.max(2,Math.ceil(st.length*0.4));return texts.some(x=>{let n=0;st.forEach(t=>{if(x.includes(t))n++;});return n>=need;});}
 function voiceTrim(v,texts,seed,loud){const MAXS=loud?8:4;if(loud)texts=[];return String(v).split("\n").map(line=>{const m=line.match(/^\s*(ОБРАЗЦЫ[^:]*|ПО СИТУАЦИЯМ[^:]*|ПРИМЕРЫ[^:]*):\s*(.*)$/);if(!m)return line;const sep=/ · /.test(m[2])?" · ":(/ — /.test(m[2])?" — ":null);if(!sep)return line;let items=m[2].split(sep).map(x=>x.trim()).filter(Boolean);const orig=items.slice();const fresh=items.filter(x=>!sampleUsed(x,texts));const dropped=items.length-fresh.length;items=fresh;if(items.length>MAXS){const off=(seed||0)%items.length;items=items.slice(off).concat(items.slice(0,off)).slice(0,MAXS);}if(!items.length){const off2=(seed||0)%Math.max(1,orig.length);const keep=orig.slice(off2).concat(orig.slice(0,off2)).slice(0,2);return m[1]+": "+keep.join(sep)+" (эти уже звучали в сцене — держи манеру и длину фраз, но слова возьми другие)";}return m[1]+": "+items.join(sep)+(dropped?" (ещё "+dropped+" — уже звучали недавно, их не повторяй)":"");}).join("\n");}
 function lenReminder(scene){const m=S.api.len||"short";const n=LEN_WORDS[m]?LEN_WORDS[m][scene?1:0]:120;return "ДЛИНА ЭТОГО ОТВЕТА: не больше "+n+" слов"+(m==="short"?" (3–6 абзацев, реплики персонажей полные)":"")+". Внутри этой рамки подстройся под ход игрока: на развёрнутый, образный ход — пиши так же богато, используя рамку целиком. Ответ персонажа на вопрос или просьбу по делу не бывает обрывком из пары слов, даже если игрок написал коротко. Не равняйся на длину прошлых ответов: если они были обрывочными, это ошибка, а не образец.";}
-const replyTokens=()=>({short:800,medium:1300}[S.api.len||"short"]||Math.max(K().maxtok,2000));
+// v607: у Claude 5.5 обдумывание входит в тот же предел, и 800 токенов хватало не всегда — ответ обрезался до последнего
+// целого предложения. Для Claude предел не ниже 4000 (длину по-прежнему задаёт промпт; платится только написанное).
+const claudeFloor=n=>S.api.provider==="anthropic"?Math.max(n,4000):n;
+const replyTokens=()=>claudeFloor({short:800,medium:1300}[S.api.len||"short"]||Math.max(K().maxtok,2000));
 const trimToSentence=t=>{t=String(t);const m=t.match(/^[\s\S]*[.!?…»”*)](?=\s|$)/);return m&&m[0].length>t.length*0.5?m[0]:t;};
 // Петля: если ответ почти дословно повторяет один из трёх прошлых — один раз переписываем с явным указанием
 function loopSim(a,b){const g=t=>{const ws=String(t||"").toLowerCase().replace(/ё/g,"е").match(/[а-яa-z]+/g)||[];const z=new Set();for(let i=0;i+4<=ws.length;i++)z.add(ws.slice(i,i+4).join(" "));return z;};const A=g(a),B=g(b);if(A.size<5)return 0;let k=0;A.forEach(x=>{if(B.has(x))k++;});return k/A.size;}
@@ -4566,7 +4569,7 @@ function renderScene(){
   async function contScene(){if(busy)return;const l=x.history[x.history.length-1];if(!l||l.role!=="assistant")return;delete l.partial;
     busy=true;lastErr="";ctl=new AbortController();drawLog("");
     try{const pre=normalize(x.history.slice(x.sumIdx));const merged=pre.pop().content;const msgs=pre;const lm=msgs[msgs.length-1];if(!msgs.length||lm.role!=="user")msgs.push({role:"user",content:(x.noHero?"[Продолжай сцену. Героя здесь нет.]":"[Герой молчит и наблюдает. Продолжай сцену.]")});
-      const base={stable:sceneStable(x),head:worldBlock(W(x.worldId)),dynamic:sceneDynamic(x),msgs,signal:ctl.signal,maxTokens:Math.max(K().maxtok,2000),purpose:"scene",cacheMsgs:true,loud:loudCast(x.charIds.map(C).filter(Boolean)).length>0};
+      const base={stable:sceneStable(x),head:worldBlock(W(x.worldId)),dynamic:sceneDynamic(x),msgs,signal:ctl.signal,maxTokens:claudeFloor(Math.max(K().maxtok,2000)),purpose:"scene",cacheMsgs:true,loud:loudCast(x.charIds.map(C).filter(Boolean)).length>0};
       const tmp=[{role:"assistant",content:merged}];await contNext(tmp,base,t=>liveText(log,t));if(tmp[1])x.history.push(tmp[1]);}
     catch(e){lastErr=friendly(e);}
     finally{busy=false;ctl=null;save();drawLog();}}
